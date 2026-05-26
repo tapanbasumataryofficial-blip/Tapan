@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>K-Motion Pro | Advanced Video Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #0a0a0a; color: white; }
+        .glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.1); }
+        .gradient-text { background: linear-gradient(90deg, #00f2fe 0%, #4facfe 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .upload-zone { border: 2px dashed #333; transition: all 0.3s ease; }
+        .upload-zone:hover { border-color: #4facfe; background: rgba(79, 172, 254, 0.05); }
+        .loader { border-top-color: #4facfe; animation: spinner 1.5s linear infinite; }
+        @keyframes spinner { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="p-6 flex justify-between items-center border-b border-white/10">
+        <div class="flex items-center space-x-2">
+            <div class="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center">
+                <i class="fas fa-bolt text-white"></i>
+            </div>
+            <span class="text-xl font-bold tracking-tighter">K-MOTION <span class="font-light text-gray-400">PRO</span></span>
+        </div>
+        <div class="flex items-center space-x-6 text-sm">
+            <span class="text-green-400"><i class="fas fa-circle text-[8px] mr-2"></i> Local Engine: Connected</span>
+            <button class="bg-white text-black px-4 py-2 rounded-full font-semibold hover:bg-gray-200 transition">Settings</button>
+        </div>
+    </nav>
+
+    <main class="container mx-auto px-6 py-12">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Sidebar Controls -->
+            <div class="lg:col-span-4 space-y-6">
+                <div class="glass p-6 rounded-2xl">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-image mr-2 text-blue-400"></i> Reference Image
+                    </h2>
+                    <div class="upload-zone rounded-xl p-8 text-center cursor-pointer" onclick="document.getElementById('imageInput').click()">
+                        <input type="file" id="imageInput" class="hidden" accept="image/*" onchange="previewFile(this, 'imgPreview')">
+                        <div id="imgPreview" class="hidden w-full h-48 bg-cover bg-center rounded-lg mb-2"></div>
+                        <div id="imgPlaceholder">
+                            <i class="fas fa-cloud-upload-alt text-3xl text-gray-500 mb-2"></i>
+                            <p class="text-xs text-gray-400">Upload the character/subject image</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass p-6 rounded-2xl">
+                    <h2 class="text-lg font-semibold mb-4 flex items-center">
+                        <i class="fas fa-film mr-2 text-purple-400"></i> Motion Video
+                    </h2>
+                    <div class="upload-zone rounded-xl p-8 text-center cursor-pointer" onclick="document.getElementById('videoInput').click()">
+                        <input type="file" id="videoInput" class="hidden" accept="video/*" onchange="previewFile(this, 'vidPreview')">
+                        <div id="vidPreviewContainer" class="hidden mb-2">
+                            <video id="vidPreview" class="w-full h-48 object-cover rounded-lg" muted loop></video>
+                        </div>
+                        <div id="vidPlaceholder">
+                            <i class="fas fa-video text-3xl text-gray-500 mb-2"></i>
+                            <p class="text-xs text-gray-400">Upload motion reference video</p>
+                        </div>
+                    </div>
+                </div>
+
+                <button onclick="generateVideo()" id="genBtn" class="w-full bg-gradient-to-r from-blue-600 to-blue-400 py-4 rounded-xl font-bold text-lg shadow-lg shadow-blue-500/20 hover:scale-[1.02] active:scale-[0.98] transition">
+                    GENERATE MOTION
+                </button>
+            </div>
+
+            <!-- Preview Area -->
+            <div class="lg:col-span-8">
+                <div class="glass h-full min-h-[500px] rounded-3xl relative overflow-hidden flex flex-col">
+                    <div class="p-6 border-b border-white/5 flex justify-between items-center">
+                        <span class="text-gray-400 text-sm italic italic">Output Canvas</span>
+                        <div class="flex space-x-2">
+                            <div class="px-3 py-1 bg-white/5 rounded text-xs">4K Upscale</div>
+                            <div class="px-3 py-1 bg-white/5 rounded text-xs">60 FPS</div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex-grow flex items-center justify-center p-12">
+                        <!-- Default State -->
+                        <div id="emptyState" class="text-center">
+                            <div class="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <i class="fas fa-play text-gray-600 text-2xl"></i>
+                            </div>
+                            <p class="text-gray-500">Configure parameters and click generate to start rendering.</p>
+                        </div>
+
+                        <!-- Processing State -->
+                        <div id="processingState" class="hidden text-center">
+                            <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-800 h-16 w-16 mx-auto mb-4"></div>
+                            <p class="text-xl font-light mb-2">Processing Motion Transfer...</p>
+                            <div class="w-64 bg-gray-800 rounded-full h-1.5 mx-auto">
+                                <div id="progressBar" class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+
+                        <!-- Result State -->
+                        <video id="finalResult" class="hidden w-full h-full object-contain rounded-xl" controls></video>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function previewFile(input, previewId) {
+            const file = input.files[0];
+            const reader = new FileReader();
+
+            reader.onload = function(e) {
+                if (previewId === 'imgPreview') {
+                    const el = document.getElementById(previewId);
+                    el.style.backgroundImage = `url(${e.target.result})`;
+                    el.classList.remove('hidden');
+                    document.getElementById('imgPlaceholder').classList.add('hidden');
+                } else {
+                    const el = document.getElementById('vidPreview');
+                    el.src = e.target.result;
+                    document.getElementById('vidPreviewContainer').classList.remove('hidden');
+                    document.getElementById('vidPlaceholder').classList.add('hidden');
+                    el.play();
+                }
+            }
+            reader.readAsDataURL(file);
+        }
+
+        function generateVideo() {
+            const img = document.getElementById('imageInput').files[0];
+            const vid = document.getElementById('videoInput').files[0];
+
+            if(!img || !vid) {
+                alert("Please upload both a reference image and a motion video.");
+                return;
+            }
+
+            // UI State Change
+            document.getElementById('emptyState').classList.add('hidden');
+            document.getElementById('processingState').classList.remove('hidden');
+            document.getElementById('genBtn').disabled = true;
+            document.getElementById('genBtn').innerText = "PROCESSING...";
+
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += Math.random() * 15;
+                if (progress > 100) progress = 100;
+                document.getElementById('progressBar').style.width = progress + '%';
+
+                if (progress === 100) {
+                    clearInterval(interval);
+                    showResult();
+                }
+            }, 800);
+        }
+
+        function showResult() {
+            document.getElementById('processingState').classList.add('hidden');
+            const finalVid = document.getElementById('finalResult');
+            
+            // In a real scenario, you would fetch the result from your local AI server here.
+            // For this UI, we will just show the input video as a placeholder.
+            finalVid.src = document.getElementById('vidPreview').src;
+            finalVid.classList.remove('hidden');
+            
+            document.getElementById('genBtn').disabled = false;
+            document.getElementById('genBtn').innerText = "RE-GENERATE";
+            alert("Generation Complete! (This is a local UI simulation)");
+        }
+    </script>
+</body>
+</html>
